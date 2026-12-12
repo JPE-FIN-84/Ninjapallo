@@ -1,6 +1,6 @@
 # Tilanne
 
-Versio: v8 (12.12.2026)
+Versio: v9 (12.12.2026)
 
 Testausympäristö: käyttäjä testaa puhelimella (iPhone).
 GitHub-repositorio: JPE-FIN-84/Ninjapallo (julkinen, haara main). Claude vie uudet versiot sinne
@@ -60,6 +60,17 @@ Valmis:
     ja näyttää virheen mittareissa.
   - Testattu tehdyllä videolla (sininen pallo ja sininen suorakulmio häiriönä): pallo löytyi 100 %:ssa kuvista,
     2,0 vaihtoa/s, ja värin opettaminen napauttamalla toimi.
+- v9: Opeta pallo (nappi 🎓 Opeta pallo tai näppäin O; näkyy Pomputus-pelissä Väri-tunnistuksella):
+  - Ruudun keskelle tulee ympyrä. Pelaajalla on 2,5 s aikaa tuoda pallo ympyrään, sitten 4 s pyöritystä.
+  - Värikkäät pikselit kerätään ympyrästä ja taustarenkaasta (1,4–2 säteen etäisyydeltä) 36 sävylokeroon.
+    Pallon lokero: vähintään 6 % ympyrän pikseleistä ja 1,5 kertaa yleisempi kuin taustassa, joten kädet
+    ja vaatteet karsiutuvat. Vierekkäiset lokerot yhdistetään sävyalueiksi, ja kaksi suurinta otetaan
+    mukaan (toinen vain, jos sen osuus on vähintään 25 % suurimmasta). Värikylläisyyden ja kirkkauden
+    alarajat lasketaan alapään persentiileistä, jolloin myös varjopuoli tunnistetaan.
+  - Pallon väri on nyt muotoa { alueet: [{h, w}], sMin, vMin }. v8:n asetus muunnetaan automaattisesti.
+    Napautus opettaa edelleen yhden sävyn.
+  - Testattu tehdyllä videolla (kaksivärinen pallo, varjostus, kädet sivuilla, punainen paita taustalla):
+    opittiin sininen ja keltainen (ei ihoa eikä punaista), ja pallo löytyi pomputuksessa 98 %:ssa kuvista.
 
 Seuraavaksi:
 1. Käyttäjä testaa v5:n (puhelin tai kannettava) ja kertoo numeroituna:
@@ -69,6 +80,7 @@ Seuraavaksi:
    - ovatko hedelmät sopivalla korkeudella ja oikealla puolella pomputusasennossa
    - osuvatko LEIKKAUS ja POMPUTUS oikeisiin käsiin
    - käsihaasteet: onko tahti sopiva, ovatko reunahedelmät liian kaukana, huomaako ilmoituksen
+   - Opeta pallo: tuliko "Pallo opittu ✓" ja montako väriä, löytyykö pallo sen jälkeen paremmin kuin napautuksella
    - Pomputus (Väri): löytyykö pallo napautuksen jälkeen (prosentti mittareista ja maski), tarttuuko seuranta
      samanvärisiin vaatteisiin tai taustaan, toimiiko hämärässä
    - Pomputus (Malli): mikä virhe mittareissa näkyy, jos malli ei toimi; löytyykö pallo (prosentti mittareista), laskeeko vaihdot oikein, kuinka paljon puhelin hidastuu
@@ -81,8 +93,8 @@ Avoimet kysymykset:
 - Kannettavan oma kamera vai USB-webkamera?
 - Riittääkö puhelimen tunnistus-FPS nopeisiin viiltoihin? Jos ei, osumia voi ennustaa käden nopeudesta.
 - Miksi Malli ei toiminut iPhonessa (lataus vai tunnistus)? Värillinen pallo voi olla COCO-mallille vieras.
-- Kaksiväriset pallot: väri opitaan yhdestä kohdasta, joten läiskä on vain osa pallosta. Tarvittaessa
-  voidaan opettaa kaksi väriä.
+- Toimiiko opetus oikealla kameralla ja valaistuksella? Jos pallo jää liian pieneksi, ympyrää (SAATO.opetusSade)
+  voi pienentää tai opetusaikaa pidentää.
 
 Tiedostot:
 - JATKO-OHJE.md – miten jatketaan (lue ensin)

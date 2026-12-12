@@ -44,7 +44,7 @@
 <body>
 <div id="aloitus">
   <h1>🏀 Koripallo-Ninja</h1>
-  <div id="viesti">v8 – Ninja-peli ja Pomputus-peli (pallon väri)</div>
+  <div id="viesti">v9 – Ninja-peli ja Pomputus-peli (opeta pallo)</div>
   <select id="kamera"><option value="">Oletuskamera</option></select>
   <button id="start">Käynnistä kamera</button>
   <div class="ohje">
@@ -54,15 +54,16 @@
     Kun ruudulla lukee "Leikkaa vasemmalla/oikealla kädellä", keltaisella renkaalla merkityt hedelmät leikataan sillä kädellä.<br>
     Testaa leikkausta myös sormella tai hiirellä vetämällä ruudun yli.<br>
     <b>Pomputus-peli</b> (nappi Peli): pomputa palloa kädeltä toiselle. Jokainen kättä vaihtava pomppu = 1 piste.<br>
-    Tunnistus: Väri seuraa pallon väriä (napauta palloa ruudulla, niin väri opitaan), Malli etsii palloa tekoälyllä
+    Tunnistus: Väri seuraa pallon väriä (paina Opeta pallo ja pyöritä palloa ympyrässä, tai napauta palloa), Malli etsii palloa tekoälyllä
     ja Kädet päättelee pompun ranteiden liikkeestä.<br>
-    Näppäimet: G pelimuoto · T tunnistus · F koko näyttö · H vaihda kädet · M peilikuva · D mittarit · P tauko ·
+    Näppäimet: G pelimuoto · T tunnistus · O opeta pallo · F koko näyttö · H vaihda kädet · M peilikuva · D mittarit · P tauko ·
     − / + nopeusraja · 1 / 2 erän pituus · R uusi erä
   </div>
 </div>
 <div id="napit">
   <button data-k="g" id="muotoNappi">🎮 Peli: Ninja</button>
   <button data-k="t" id="tunnistusNappi">Tunnistus: Väri</button>
+  <button data-k="o" id="opetaNappi">🎓 Opeta pallo</button>
   <button data-k="h" id="kadetNappi">⇄ Kädet</button>
   <button data-k="m">Peili</button>
   <button data-k="d">Mittarit</button>
@@ -77,7 +78,7 @@
 
 <script type="module">
 // ---------------------------------------------------------------
-// Koripallo-Ninja – v8: Ninja-peli (hedelmät, erä, käsihaasteet) ja Pomputus-peli (pallon tunnistus)
+// Koripallo-Ninja – v9: Ninja-peli (hedelmät, erä, käsihaasteet) ja Pomputus-peli (pallon tunnistus)
 // (TP0: kamera, MediaPipe Pose, luuranko, mittarit)
 // ---------------------------------------------------------------
 
@@ -131,6 +132,11 @@ const SAATO = {
   variKirk: 0.5,          // kirkkauden pitää olla vähintään tämä osuus pallon väristä
   variMinPix: 8,          // pienin hyväksytty läiskä (pikseleinä pienennetyssä kuvassa)
   variTayttoMin: 0.35,    // läiskän pitää täyttää ympäröivästä suorakulmiosta vähintään tämä osuus (pyöreähkö)
+  // Opeta pallo: pallo pidetään ympyrässä ja sitä pyöritetään, värit kerätään
+  opetusValmisMs: 2500,   // aikaa tuoda pallo ympyrään
+  opetusKeruuMs: 4000,    // kuinka kauan värejä kerätään
+  opetusSade: 0.11,       // ympyrän säde (kuvan korkeuksina)
+  opetusOsuusMin: 0.06,   // sävylokero kuuluu palloon, jos siinä on vähintään tämä osuus ympyrän värikkäistä pikseleistä
 };
 
 // Hedelmät: emoji ja mehun väri
@@ -144,10 +150,17 @@ const HEDELMAT = [
 // tunnistus (pomputus-pelissä): "vari" (pallon väri), "malli" (esineentunnistin) tai "kadet" (ranteiden rytmi)
 const asetukset = { leikkaavaKasi: "oikea", peili: true, mittarit: true, nopeusRaja: SAATO.nopeusRajaOletus,
   eraAika: SAATO.eraAikaOletus, muoto: "ninja", pomputusAika: SAATO.pomputusAikaOletus, tunnistus: "vari",
-  palloVari: { h: 215, s: 0.55, v: 0.45 }, // oletus: sininen pallo; napauta palloa ruudulla, niin väri opitaan
+  // Pallon väri: 1–2 sävyaluetta (keskikohta h ja puolileveys w asteina) ja värikylläisyyden ja kirkkauden alarajat.
+  // Oletus: sininen pallo. Väri opitaan Opeta pallo -napilla tai napauttamalla palloa.
+  palloVari: { alueet: [{ h: 215, w: 18 }], sMin: 0.33, vMin: 0.22 },
   ennatykset: {} };
 try { Object.assign(asetukset, JSON.parse(localStorage.getItem("kn-asetukset") || "{}")); } catch {}
 if (asetukset.tunnistus === "pallo") asetukset.tunnistus = "vari"; // v7:n asetus → v8
+if (asetukset.palloVari && !asetukset.palloVari.alueet) { // v8:n asetus {h, s, v} → v9
+  const c = asetukset.palloVari;
+  asetukset.palloVari = { alueet: [{ h: c.h, w: SAATO.variSavy }], sMin: Math.max(0.2, c.s * SAATO.variKyll),
+    vMin: Math.max(0.12, c.v * SAATO.variKirk) };
+}
 function tallenna() { try { localStorage.setItem("kn-asetukset", JSON.stringify(asetukset)); } catch {} }
 
 const $ = (id) => document.getElementById(id);
@@ -343,16 +356,19 @@ function piirraPieni() {
   VS.ctx.drawImage(video, 0, 0, W, H);
   return VS.ctx.getImageData(0, 0, W, H).data;
 }
+const savyEro = (a, b) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); };
+function sopiiPalloon(q) {
+  const c = asetukset.palloVari;
+  if (q.s < c.sMin || q.v < c.vMin) return false;
+  for (const a of c.alueet) if (savyEro(q.h, a.h) <= a.w) return true;
+  return false;
+}
 function variHavainto() {
   const d = piirraPieni();
   if (!d) return null;
-  const { W, H, maski, pino } = VS, c = asetukset.palloVari;
-  const sMin = Math.max(0.2, c.s * SAATO.variKyll), vMin = Math.max(0.12, c.v * SAATO.variKirk);
-  for (let i = 0, p = 0; i < W * H; i++, p += 4) {
-    const q = hsv(d[p], d[p + 1], d[p + 2]);
-    const dh = Math.abs(q.h - c.h), ero = Math.min(dh, 360 - dh);
-    maski[i] = ero <= SAATO.variSavy && q.s >= sMin && q.v >= vMin ? -1 : 0; // −1 = sopiva, ei vielä läiskässä
-  }
+  const { W, H, maski, pino } = VS;
+  for (let i = 0, p = 0; i < W * H; i++, p += 4)
+    maski[i] = sopiiPalloon(hsv(d[p], d[p + 1], d[p + 2])) ? -1 : 0; // −1 = sopiva, ei vielä läiskässä
   // Yhtenäiset läiskät (4-naapurusto)
   let paras = null, parasPisteet = 0, nro = 0;
   for (let i = 0; i < W * H; i++) {
@@ -393,11 +409,121 @@ function opiVari(sx, sy) {
   if (!n) return;
   const q = hsv(r / n, g / n, b / n);
   if (q.s < 0.2) { kellu("Liian harmaa – napauta palloa", { x, y }, "#ff6b5a"); return; }
-  asetukset.palloVari = { h: Math.round(q.h), s: +q.s.toFixed(2), v: +q.v.toFixed(2) };
+  asetukset.palloVari = { alueet: [{ h: Math.round(q.h), w: SAATO.variSavy }],
+    sMin: +Math.max(0.2, q.s * SAATO.variKyll).toFixed(2), vMin: +Math.max(0.12, q.v * SAATO.variKirk).toFixed(2) };
   tallenna();
   pallo.nakyy = false; pallo.kaannos.nollaa();
   kellu("Pallon väri opittu ✓", { x, y }, "#7dff8a");
 }
+// ---------- Opeta pallo ----------
+// Vaihe "valmis": pallo tuodaan ympyrään. Vaihe "keruu": pikselit ympyrän sisältä ja taustarenkaasta kerätään.
+// Lopuksi valitaan sävyt, joita on ympyrässä paljon mutta taustassa vähän (kädet ja vaatteet karsiutuvat).
+let opetus = null;
+const OPETUS_KESKI = { x: 0.5, y: 0.5 };
+function aloitaOpetus() {
+  nollaaEra();
+  opetus = { vaihe: "valmis", t0: performance.now(), sisa: new Float64Array(36), tausta: new Float64Array(36),
+    sisaN: 0, taustaN: 0, naytteet: [], viesti: "" };
+}
+function paivitaOpetus() {
+  const nyt = performance.now(), o = opetus;
+  if (o.vaihe === "valmis" && nyt - o.t0 > SAATO.opetusValmisMs) { o.vaihe = "keruu"; o.t0 = nyt; }
+  if (o.vaihe === "keruu") {
+    keraaVarit(o);
+    if (nyt - o.t0 > SAATO.opetusKeruuMs) laskeVarit(o);
+  }
+  if (o.vaihe === "valmis2" && nyt - o.t0 > 2500) opetus = null;
+}
+function keraaVarit(o) {
+  const d = piirraPieni();
+  if (!d) return;
+  const { W, H } = VS, cx = OPETUS_KESKI.x * W, cy = OPETUS_KESKI.y * H, r = SAATO.opetusSade * H;
+  const askel = Math.max(1, Math.round(r / 12)); // isossa kuvassa joka n:s pikseli riittää
+  for (let y = Math.max(0, Math.floor(cy - r * 2)); y < Math.min(H, cy + r * 2); y += askel)
+    for (let x = Math.max(0, Math.floor(cx - r * 2)); x < Math.min(W, cx + r * 2); x += askel) {
+      const et = Math.hypot(x - cx, y - cy);
+      const sisalla = et < r * 0.85, taustaa = et > r * 1.4 && et < r * 2;
+      if (!sisalla && !taustaa) continue;
+      const p = (y * W + x) * 4, q = hsv(d[p], d[p + 1], d[p + 2]);
+      if (q.s < 0.2 || q.v < 0.1) continue; // harmaat ja tummat eivät kelpaa pallon väriksi
+      const lokero = Math.floor(q.h / 10) % 36;
+      if (sisalla) { o.sisa[lokero]++; o.sisaN++; if (o.naytteet.length < 60000) o.naytteet.push(lokero, q.s, q.v); }
+      else { o.tausta[lokero]++; o.taustaN++; }
+    }
+}
+function laskeVarit(o) {
+  const nyt = performance.now();
+  o.vaihe = "valmis2"; o.t0 = nyt;
+  if (o.sisaN < 200) { o.viesti = "Palloa ei näkynyt – tule lähemmäs ja yritä uudelleen"; o.ok = false; return; }
+  // Pallon lokerot: ympyrässä yleinen, taustassa selvästi harvinaisempi
+  const pallon = [];
+  for (let i = 0; i < 36; i++) {
+    const sisa = o.sisa[i] / o.sisaN, tausta = o.taustaN ? o.tausta[i] / o.taustaN : 0;
+    pallon[i] = sisa >= SAATO.opetusOsuusMin && sisa > tausta * 1.5;
+  }
+  // Vierekkäiset lokerot yhdeksi sävyalueeksi (ympyrä: 350° ja 0° ovat vierekkäin)
+  const ryhmat = [], kayty = new Array(36).fill(false);
+  for (let i = 0; i < 36; i++) {
+    if (!pallon[i] || kayty[i]) continue;
+    let alku = i; while (pallon[(alku + 35) % 36] && !kayty[(alku + 35) % 36] && (alku + 35) % 36 !== i) alku = (alku + 35) % 36;
+    const jasenet = []; let j = alku;
+    while (pallon[j] && !kayty[j]) { kayty[j] = true; jasenet.push(j); j = (j + 1) % 36; }
+    const massa = jasenet.reduce((m, k) => m + o.sisa[k], 0);
+    // Painotettu keskisävy ympyräkeskiarvona
+    let sx = 0, sy = 0;
+    for (const k of jasenet) { const a = (k * 10 + 5) * Math.PI / 180; sx += Math.cos(a) * o.sisa[k]; sy += Math.sin(a) * o.sisa[k]; }
+    const h = (Math.atan2(sy, sx) * 180 / Math.PI + 360) % 360;
+    ryhmat.push({ h: Math.round(h), w: Math.min(35, Math.max(12, jasenet.length * 5 + 6)), massa, jasenet });
+  }
+  ryhmat.sort((a, b) => b.massa - a.massa);
+  const valitut = ryhmat.slice(0, 2).filter((g, n) => n === 0 || g.massa > ryhmat[0].massa * 0.25);
+  if (!valitut.length) { o.viesti = "Pallon väri ei erotu taustasta – kokeile toista paikkaa"; o.ok = false; return; }
+  // Värikylläisyyden ja kirkkauden alarajat valittujen sävyjen pikseleistä (alapään persentiili)
+  const lokerot = new Set(valitut.flatMap((g) => g.jasenet)), ss = [], vv = [];
+  for (let n = 0; n < o.naytteet.length; n += 3) if (lokerot.has(o.naytteet[n])) { ss.push(o.naytteet[n + 1]); vv.push(o.naytteet[n + 2]); }
+  ss.sort((a, b) => a - b); vv.sort((a, b) => a - b);
+  const pros = (a, p) => a[Math.floor((a.length - 1) * p)] ?? 0;
+  asetukset.palloVari = { alueet: valitut.map(({ h, w }) => ({ h, w })),
+    sMin: +Math.max(0.2, pros(ss, 0.1) * 0.85).toFixed(2), vMin: +Math.max(0.1, pros(vv, 0.05) * 0.85).toFixed(2) };
+  tallenna();
+  pallo.nakyy = false; pallo.kaannos.nollaa();
+  o.ok = true;
+  o.viesti = valitut.length > 1 ? "Pallo opittu ✓ (2 väriä)" : "Pallo opittu ✓";
+}
+function piirraOpetus(f, S) {
+  const o = opetus, w = canvas.width, h = canvas.height, nyt = performance.now();
+  const c = ruudulle(OPETUS_KESKI, f), r = SAATO.opetusSade * f.vh * f.s;
+  if (o.vaihe !== "valmis2") {
+    // Tummennus ympyrän ulkopuolelle (evenodd: suorakulmio miinus ympyrä)
+    ctx.fillStyle = "rgba(0,0,0,0.45)"; ctx.beginPath(); ctx.rect(0, 0, w, h);
+    ctx.arc(c.x, c.y, r, 0, Math.PI * 2); ctx.fill("evenodd");
+    // Kehä: valmisteluvaiheessa katkoviiva, keruuvaiheessa täyttyvä edistymiskaari
+    ctx.lineWidth = S * 0.012; ctx.strokeStyle = "#fff";
+    if (o.vaihe === "valmis") {
+      ctx.setLineDash([S * 0.02, S * 0.015]);
+      ctx.beginPath(); ctx.arc(c.x, c.y, r, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      const jaljella = Math.ceil((SAATO.opetusValmisMs - (nyt - o.t0)) / 1000);
+      tekstiLaatikko("Tule lähelle ja pidä pallo ympyrässä", w / 2, c.y - r - S * 0.08, Math.round(S * 0.045), "#ffd34d");
+      tekstiLaatikko(`${jaljella}`, c.x, c.y + S * 0.03, Math.round(S * 0.08), "#fff");
+    } else {
+      const osuus = Math.min(1, (nyt - o.t0) / SAATO.opetusKeruuMs);
+      ctx.strokeStyle = "rgba(255,255,255,0.35)"; ctx.beginPath(); ctx.arc(c.x, c.y, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = "#7dff8a"; ctx.beginPath(); ctx.arc(c.x, c.y, r, -Math.PI / 2, -Math.PI / 2 + osuus * Math.PI * 2); ctx.stroke();
+      tekstiLaatikko("Pyöritä palloa – näytä kaikki puolet", w / 2, c.y - r - S * 0.08, Math.round(S * 0.045), "#7dff8a");
+    }
+  } else {
+    tekstiLaatikko(o.viesti, w / 2, h * 0.4, Math.round(S * 0.05), o.ok ? "#7dff8a" : "#ff6b5a");
+    if (o.ok) {
+      // Opitut värit pieninä palloina
+      const alueet = asetukset.palloVari.alueet, rr = S * 0.03;
+      alueet.forEach((a, n) => {
+        ctx.fillStyle = `hsl(${a.h},80%,50%)`; ctx.beginPath();
+        ctx.arc(w / 2 + (n - (alueet.length - 1) / 2) * rr * 3, h * 0.4 + S * 0.08, rr, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+  }
+}
+
 // Maski pienenä kuvana mittareihin: näkyy, mitä peli pitää pallon värisenä
 function piirraMaski(x, y, leveys) {
   if (!VS.maski || !VS.W) return;
@@ -912,6 +1038,7 @@ function piirra() {
     }
   }
   piirraKellut(f, S);
+  if (opetus) { piirraOpetus(f, S); return; }
 
   // 4b. Mittarit (D) – piirretään ennen tekstejä, jotta tulokset jäävät päälle
   if (asetukset.mittarit) {
@@ -929,7 +1056,7 @@ function piirra() {
       ] : [
         `Tunnistus: ${TUNNISTUS_NIMI[asetukset.tunnistus]} · peili ${asetukset.peili ? "päällä" : "pois"}`,
         asetukset.tunnistus === "vari"
-          ? `Väri: sävy ${asetukset.palloVari.h}° · löytyy ${loytyi} % · ${palloMs.toFixed(1)} ms`
+          ? `Väri: ${asetukset.palloVari.alueet.map((a) => `${a.h}°±${a.w}`).join(", ")} · löytyy ${loytyi} % · ${palloMs.toFixed(1)} ms`
           : asetukset.tunnistus === "malli"
           ? `Malli: ${palloTila} · löytyy ${loytyi} % · ${palloMs.toFixed(1)} ms`
           : `Ranteiden pompputunnistus`,
@@ -965,7 +1092,7 @@ function piirra() {
       tekstiLaatikko(palloTila === "virhe" ? "Pallomalli ei latautunut – vaihda Tunnistus: Väri"
         : "Ladataan pallomallia…", w / 2, h * 0.5, Math.round(S * 0.04), "#ff6b5a");
     if (!ninja && asetukset.tunnistus === "vari")
-      tekstiLaatikko("Napauta palloa ruudulla, niin peli oppii sen värin", w / 2, h * 0.5, Math.round(S * 0.035), "#fff");
+      tekstiLaatikko("Opeta pallo napista, tai napauta palloa ruudulla", w / 2, h * 0.5, Math.round(S * 0.035), "#fff");
   }
 
   // 6. Käsihaaste
@@ -1034,9 +1161,10 @@ function silmukka(t) {
       const a2 = performance.now();
       const havainto = tapa === "vari" ? variHavainto() : malliHavainto(palloTunnistin.detectForVideo(video, a2));
       palloMs = palloMs * 0.9 + (performance.now() - a2) * 0.1;
-      if (!tauko) kasittelePallo(havainto, a2);
+      if (!tauko && !opetus) kasittelePallo(havainto, a2);
     }
   }
+  if (opetus) paivitaOpetus();
   const dt = Math.min((t - (edellinenT || t)) / 1000, 0.05);
   edellinenT = t;
   paivitaFysiikka(dt, f);
@@ -1078,6 +1206,7 @@ function paivitaNapit() {
   $("muotoNappi").textContent = ninja ? "🎮 Peli: Ninja" : "🎮 Peli: Pomputus";
   $("tunnistusNappi").textContent = "Tunnistus: " + TUNNISTUS_NIMI[asetukset.tunnistus];
   $("tunnistusNappi").style.display = ninja ? "none" : "";
+  $("opetaNappi").style.display = !ninja && asetukset.tunnistus === "vari" ? "" : "none";
   $("kadetNappi").style.display = ninja ? "" : "none";
   $("rajaRivi").style.display = ninja ? "" : "none";
 }
@@ -1109,6 +1238,8 @@ function toiminto(k) {
   } else if (k === "g") {
     asetukset.muoto = asetukset.muoto === "ninja" ? "pomputus" : "ninja"; tallenna();
     vaihdaMuoto();
+  } else if (k === "o") {
+    if (asetukset.muoto === "pomputus" && asetukset.tunnistus === "vari") aloitaOpetus();
   } else if (k === "t") {
     // Väri → Malli → Kädet → Väri
     asetukset.tunnistus = { vari: "malli", malli: "kadet", kadet: "vari" }[asetukset.tunnistus] || "vari"; tallenna();
