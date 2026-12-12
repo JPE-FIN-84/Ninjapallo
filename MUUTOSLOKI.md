@@ -1,0 +1,5 @@
+# Muutosloki
+
+- v1 – 12.12.2026 – Projektin aloitus: suunnitelma, työpaketit, jatko-ohje.
+- v2 – 12.12.2026 – OSAAMINEN.md lisätty. TP0: index.html (kamera, MediaPipe Pose, luuranko, ranteiden jäljet ja nopeus, mittarit).
+- v3 – 12.12.2026 – peli.html nimetty index.html:ksi (GitHub Pages). Puhelintestauksen ohje lisätty JATKO-OHJE.md:hen.
