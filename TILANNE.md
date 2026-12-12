@@ -1,11 +1,12 @@
 # Tilanne
 
-Versio: v3 (12.12.2026)
+Versio: v4 (12.12.2026)
 
-Testausympäristö: käyttäjä testaa puhelimella (iPhone) GitHub Pagesin kautta.
-GitHub-tiliä ei ole vielä yhdistetty Claudeen, joten julkaisu tehdään käsin (JATKO-OHJE.md).
-Jos tili on yhdistetty, Claude voi julkaista suoraan. Seuraavaan versioon tulevat kosketusnapit
-asetuksille (H/M/D) ja pystyruudun asettelu.
+Testausympäristö: käyttäjä testaa puhelimella (iPhone).
+GitHub-repositorio: JPE-FIN-84/Ninjapallo (julkinen, haara main). Claude vie uudet versiot sinne
+(add_repo push-oikeudella, kopioi kansion tiedostot ja tekee git pushin).
+Pelin osoite: https://jpe-fin-84.github.io/Ninjapallo/ (Pages otetaan käyttöön kohdassa Settings → Pages; Claude ei voi tehdä sitä API:n kautta).
+Seuraavaan versioon tulevat kosketusnapit asetuksille (H/M/D) ja pystyruudun asettelu.
 
 Valmis:
 - Suunnitelma, työpaketit, jatko-ohje ja osaamisroolit.
