@@ -1,6 +1,6 @@
 # Tilanne
 
-Versio: v6 (12.12.2026)
+Versio: v7 (12.12.2026)
 
 Testausympäristö: käyttäjä testaa puhelimella (iPhone).
 GitHub-repositorio: JPE-FIN-84/Ninjapallo (julkinen, haara main). Claude vie uudet versiot sinne
@@ -36,6 +36,19 @@ Valmis:
     (ja sormella testatessa). Haasteen ajan LEIKKAUS- ja POMPUTUS-merkinnät vaihtavat kättä.
     Lopuksi näkyy "Käsihaaste 2/3".
   - Pitkät tekstit pienenevät automaattisesti, jotta ne eivät mene nappien päälle.
+- v7: Pomputus-peli ja pallon tunnistus (osa TP3:a aikaistettu):
+  - Pelimuoto vaihdetaan napilla Peli (näppäin G): Ninja tai Pomputus. Valinta tallentuu.
+  - Pomputus: pomputa palloa kädeltä toiselle. Jokainen pomppu, jossa pallo vaihtaa kättä, antaa 1 pisteen.
+    Aika käynnistyy ensimmäisestä vaihdosta. Erän pituudella on oma asetus (oletus 30 s, Aika − / +).
+    Lopuksi näkyvät vaihdot, tahti (vaihtoa/s) ja ennätys. Ennätys tallentuu erän pituuden mukaan.
+  - Tunnistus: Pallo (näppäin T vaihtaa): MediaPipe ObjectDetector, EfficientDet-Lite0 ja COCO-luokka "sports ball".
+    Malli ladataan taustalla vasta Pomputus-pelissä. Pompun tunnistus: pallon pystyliikkeen ala- ja yläkohdat
+    (hysteresis SAATO.palloAmp). Yläkohdassa käsi = lähin ranne (tai keskilinja), ja jos käsi vaihtui
+    ja välissä oli alakohta, tulee piste. Kättä vaihtamaton pomppu näyttää tekstin "sama käsi".
+  - Tunnistus: Kädet: pallon tilalla käytetään ranteiden alaspainalluksia. Vuorottelevat kädet = vaihto.
+    Tämä on varakeino, jos pallo ei tunnistu (sitä voi huijata ilman palloa).
+  - Mittareissa: pallomallin tila, kuinka monessa kuvassa pallo löytyy (%), mallin ms, pompuja ja vaihtoja.
+  - Testattu korvikemalleilla (pallo puuttuu 15 %:sta kuvista): 2 vaihtoa/s laskettiin oikein molemmilla tunnistustavoilla.
 
 Seuraavaksi:
 1. Käyttäjä testaa v5:n (puhelin tai kannettava) ja kertoo numeroituna:
@@ -45,13 +58,17 @@ Seuraavaksi:
    - ovatko hedelmät sopivalla korkeudella ja oikealla puolella pomputusasennossa
    - osuvatko LEIKKAUS ja POMPUTUS oikeisiin käsiin
    - käsihaasteet: onko tahti sopiva, ovatko reunahedelmät liian kaukana, huomaako ilmoituksen
-2. TP1:n ja v6:n korjaukset palautteen perusteella.
+   - Pomputus: löytyykö pallo (prosentti mittareista), laskeeko vaihdot oikein, kuinka paljon puhelin hidastuu
+     (tunnistus-FPS) kahdella mallilla, ja toimiiko Kädet-tunnistus paremmin vai huonommin
+2. TP1:n, v6:n ja v7:n korjaukset palautteen perusteella.
 3. TP2 (loput): pisteet, combo, pommit, tasot; käsihaasteesta lisäpisteet.
 
 Avoimet kysymykset:
 - Kumpi käsi leikkaa? Oletus on oikea, ja sen voi vaihtaa H:lla tai Kädet-napilla.
 - Kannettavan oma kamera vai USB-webkamera?
 - Riittääkö puhelimen tunnistus-FPS nopeisiin viiltoihin? Jos ei, osumia voi ennustaa käden nopeudesta.
+- Tunnistaako EfficientDet nopeasti liikkuvan, sumean koripallon? Jos ei: pallomallin ajo joka toiseen kuvaan,
+  oranssin värin seuranta tai pallon ja ranteiden yhdistelmä.
 
 Tiedostot:
 - JATKO-OHJE.md – miten jatketaan (lue ensin)

@@ -21,7 +21,7 @@ Tekniikka: JavaScript, Canvas, MediaPipe Pose (CDN).
 | TP0 | Kamera, MediaPipe Pose ja luuranko kuvan päälle, FPS- ja viivemittaus | 1–2 iltaa |
 | TP1 | Leikkaus: ranteen jälki, nopeusraja, hedelmien lentoradat, osumat, halkeaminen | 2–3 iltaa |
 | TP2 | Pelisilmukka: 60 s kierros (tehty v6:ssa, säädettävä), käsihaasteet (tehty v6:ssa), pisteet, combo, pommit, tasot | 2 iltaa |
-| TP3 | Pomputuksen tunnistus: ranteen rytmi, vaihtoehtona mikrofoni; kerroin nollautuu, kun pomputus katkeaa | 2–4 iltaa |
+| TP3 | Pomputuksen tunnistus: pallon tunnistus ja ranteen rytmi (tehty v7:ssä, Pomputus-peli), vaihtoehtona mikrofoni; Ninja-pelissä kerroin nollautuu, kun pomputus katkeaa | 2–4 iltaa |
 | TP4 | Kalibrointi: etäisyysohje, kätisyyden valinta, peilikuva, valaistuksen tarkistus | 1–2 iltaa |
 | TP5 | Grafiikka ja ääni (itch.io / OpenGameArt) | avoin |
 | TP6 | Testaus eri valaistuksessa, eri etäisyyksiltä ja eri pelaajilla | jatkuva |
