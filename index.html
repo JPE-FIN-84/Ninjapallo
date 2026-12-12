@@ -2,59 +2,106 @@
 <html lang="fi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Koripallo-Ninja – TP0</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Koripallo-Ninja – TP1</title>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden;
-    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #fff; }
-  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
-  video { display: none; }
-  #aloitus { position: fixed; inset: 0; z-index: 2; display: flex; flex-direction: column;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #fff;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; }
+  /* iPhone: piilotettu (display:none) video voi jäädä paikalleen, joten se pidetään DOMissa näkymättömänä */
+  video { position: fixed; left: 0; top: 0; width: 2px; height: 2px; opacity: 0; pointer-events: none; }
+  #aloitus { position: fixed; inset: 0; z-index: 3; display: flex; flex-direction: column;
     align-items: center; justify-content: center; gap: 20px; background: #121212;
-    text-align: center; padding: 24px; }
+    text-align: center; padding: 24px; box-sizing: border-box; }
   #aloitus h1 { font-size: clamp(32px, 6vw, 64px); margin: 0; }
   #viesti { font-size: clamp(16px, 2.2vw, 24px); opacity: .85; max-width: 760px; }
   select, button { font-size: clamp(16px, 2vw, 22px); padding: 12px 24px; border-radius: 12px; border: 0; }
   select { background: #2a2a2a; color: #fff; max-width: 90vw; }
-  button { background: #f58220; color: #000; font-weight: 700; cursor: pointer; }
+  #aloitus button { background: #f58220; color: #000; font-weight: 700; cursor: pointer; }
   button:disabled { opacity: .5; cursor: default; }
   .ohje { font-size: clamp(13px, 1.5vw, 17px); opacity: .6; line-height: 1.6; }
+
+  /* Kosketusnapit: vaakaruudussa oikeassa reunassa pystyssä, pystyruudussa alareunassa rivinä */
+  #napit { position: fixed; z-index: 2; display: none; gap: 8px;
+    right: calc(10px + env(safe-area-inset-right)); top: calc(10px + env(safe-area-inset-top));
+    flex-direction: column; align-items: stretch; }
+  #napit button { background: rgba(0,0,0,.55); color: #fff; font-weight: 600;
+    font-size: 15px; padding: 10px 12px; min-width: 64px; border: 1px solid rgba(255,255,255,.25);
+    -webkit-tap-highlight-color: transparent; }
+  #napit button:active { background: rgba(245,130,32,.8); }
+  #napit .rivi { display: flex; gap: 8px; }
+  #napit .rivi button { flex: 1; min-width: 0; }
+  @media (orientation: portrait) {
+    #napit { top: auto; left: calc(8px + env(safe-area-inset-left)); right: calc(8px + env(safe-area-inset-right));
+      bottom: calc(8px + env(safe-area-inset-bottom)); flex-direction: row; flex-wrap: wrap; justify-content: center; }
+    #napit button { font-size: 14px; padding: 9px 8px; min-width: 0; flex: 1 1 22%; }
+    #napit .rivi { flex: 1 1 100%; }
+  }
 </style>
 </head>
 <body>
 <div id="aloitus">
   <h1>🏀 Koripallo-Ninja</h1>
-  <div id="viesti">TP0 – kamera ja liikkeentunnistus</div>
+  <div id="viesti">TP1 – hedelmien leikkaus</div>
   <select id="kamera"><option value="">Oletuskamera</option></select>
   <button id="start">Käynnistä kamera</button>
   <div class="ohje">
     Seiso 2–3 metrin päässä niin, että koko keho näkyy.<br>
-    F = koko näyttö · H = vaihda kädet · M = peilikuva · D = mittarit päälle/pois
+    Leikkaa hedelmiä nopealla viillolla. Hitaasti liikkuva käsi ei leikkaa.<br>
+    Testaa leikkausta myös sormella tai hiirellä vetämällä ruudun yli.<br>
+    Näppäimet: F koko näyttö · H vaihda kädet · M peilikuva · D mittarit · P tauko · − / + nopeusraja
   </div>
 </div>
-<video id="video" playsinline muted></video>
+<div id="napit">
+  <button data-k="h">⇄ Kädet</button>
+  <button data-k="m">Peili</button>
+  <button data-k="d">Mittarit</button>
+  <button data-k="p" id="taukoNappi">⏸ Tauko</button>
+  <div class="rivi"><button data-k="-">− Raja</button><button data-k="+">Raja +</button></div>
+  <button data-k="f" id="fsNappi">Koko näyttö</button>
+</div>
+<video id="video" playsinline muted autoplay></video>
 <canvas id="c"></canvas>
 
 <script type="module">
 // ---------------------------------------------------------------
-// Koripallo-Ninja – TP0: kamera, MediaPipe Pose, luuranko, mittarit
+// Koripallo-Ninja – TP1: hedelmät, viiltojen tunnistus, osumat, halkeaminen
+// (TP0: kamera, MediaPipe Pose, luuranko, mittarit)
 // ---------------------------------------------------------------
 
-// MediaPipe-versio ja malli (lite = nopein, riittää kannettavalle)
+// MediaPipe-versio ja malli (lite = nopein, riittää kannettavalle ja puhelimelle)
 const MP_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const MALLI = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
 
 // Säätöarvot – näitä hienosäädetään testauksen perusteella
 const SAATO = {
-  nakyvyysRaja: 0.5,     // nivelpisteen näkyvyys, jonka alle piste hylätään
+  nakyvyysRaja: 0.5,      // nivelpisteen näkyvyys, jonka alle piste hylätään
   suodatinMinCutoff: 1.5, // One Euro -suodatin: pienempi = vähemmän tärinää levossa
   suodatinBeta: 3.0,      // One Euro -suodatin: suurempi = vähemmän viivettä nopeassa liikkeessä
-  jalkiMs: 300,           // ranteen jäljen pituus millisekunteina
-  nopeusIkkunaMs: 80,     // aikaikkuna ranteen nopeuden laskemiseen
+  jalkiMs: 300,           // käden jäljen pituus millisekunteina
+  nopeusIkkunaMs: 80,     // aikaikkuna käden nopeuden laskemiseen
+  kadenJatke: 0.35,       // terä on ranteesta kyynärvarren suuntaan tämän verran (kyynärvarren pituuksina) eli kämmenen kohdalla
+  // Leikkaus
+  nopeusRajaOletus: 0.8,  // leikkaavan käden vähimmäisnopeus (kuvan korkeuksia/s); säädetään −/+ -napeilla
+  nopeusRajaAskel: 0.1,
+  osumaMarginaali: 0.35,  // hyväksytään osuma, vaikka viilto menee ohi tämän verran (hedelmän säteinä) – anteeksiantava
+  // Hedelmät (koot suhteessa ruudun lyhyempään sivuun)
+  hedelmaSade: 0.065,
+  hedelmaValiMs: 1300,    // uuden hedelmän väli
+  hedelmiaEnintaan: 3,    // montako hedelmää ilmassa yhtä aikaa
+  lakeenAikaS: 1.1,       // kauanko hedelmältä kestää nousta lakipisteeseen (pienempi = nopeampi peli)
 };
 
+// Hedelmät: emoji ja mehun väri
+const HEDELMAT = [
+  { e: "🍉", v: "#e8344a" }, { e: "🍊", v: "#ff9a1f" }, { e: "🍎", v: "#e3242b" },
+  { e: "🍋", v: "#ffe135" }, { e: "🍍", v: "#f5c518" }, { e: "🥝", v: "#8bc34a" }, { e: "🍑", v: "#ffa07a" },
+];
+
 // Asetukset tallentuvat selaimeen
-const asetukset = { leikkaavaKasi: "oikea", peili: true, mittarit: true };
+const asetukset = { leikkaavaKasi: "oikea", peili: true, mittarit: true, nopeusRaja: SAATO.nopeusRajaOletus };
 try { Object.assign(asetukset, JSON.parse(localStorage.getItem("kn-asetukset") || "{}")); } catch {}
 function tallenna() { try { localStorage.setItem("kn-asetukset", JSON.stringify(asetukset)); } catch {} }
 
@@ -62,7 +109,7 @@ const $ = (id) => document.getElementById(id);
 const video = $("video"), canvas = $("c"), ctx = canvas.getContext("2d");
 const aloitus = $("aloitus"), viesti = $("viesti"), kameraValinta = $("kamera"), startNappi = $("start");
 
-let pose = null, delegaatti = "";
+let pose = null, delegaatti = "", tauko = false;
 
 // ---------- One Euro -suodatin (vähentää tärinää lisäämättä paljon viivettä) ----------
 class OneEuro {
@@ -85,13 +132,13 @@ class OneEuro {
   nollaa() { this.x = null; this.t = null; this.dx = 0; }
 }
 
-// MediaPipe: 15 = henkilön vasen ranne, 16 = henkilön oikea ranne
-function uusiKasi(indeksi) {
-  return { i: indeksi, nakyy: false, nopeus: 0, jalki: [],
+// MediaPipe: 15/16 = henkilön vasen/oikea ranne, 13/14 = vasen/oikea kyynärpää
+function uusiKasi(ranne, kyynar) {
+  return { i: ranne, kyynar, nakyy: false, nopeus: 0, jalki: [], uusi: false,
     fx: new OneEuro(SAATO.suodatinMinCutoff, SAATO.suodatinBeta),
     fy: new OneEuro(SAATO.suodatinMinCutoff, SAATO.suodatinBeta) };
 }
-const kadet = { vasen: uusiKasi(15), oikea: uusiKasi(16) };
+const kadet = { vasen: uusiKasi(15, 13), oikea: uusiKasi(16, 14) };
 const leikkaava = () => kadet[asetukset.leikkaavaKasi];
 const pomputtava = () => kadet[asetukset.leikkaavaKasi === "oikea" ? "vasen" : "oikea"];
 
@@ -111,11 +158,11 @@ async function listaaKamerat() {
 }
 
 async function kaynnistaKamera() {
-  if (!navigator.mediaDevices?.getUserMedia) throw new Error("Selain ei tue kameraa. Käytä Chromea.");
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error("Selain ei tue kameraa, tai sivu ei ole https-osoitteessa.");
   const id = kameraValinta.value;
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: false,
-    video: { deviceId: id ? { exact: id } : undefined,
+    video: { deviceId: id ? { exact: id } : undefined, facingMode: id ? undefined : "user",
       width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } },
   });
   video.srcObject = stream;
@@ -144,16 +191,24 @@ async function lataaMalli() {
 // ---------- Mittarit ----------
 const tunnistukset = [], piirrot = [];
 function merkitse(lista, t) { lista.push(t); while (lista.length && t - lista[0] > 1000) lista.shift(); }
-let tunnistusMs = 0, viimeTunnistus = 0, viimeVideoAika = -1, nivelet = null;
+let tunnistusMs = 0, viimeVideoAika = -1, nivelet = null;
+const huiput = []; // leikkaavan käden nopeudet viimeiseltä 2 sekunnilta (huippunopeus mittareihin)
+
+const nakyvissa = (p) => !!p && (p.visibility ?? 1) > SAATO.nakyvyysRaja;
 
 function kasitteleTulos(tulos, t) {
   nivelet = tulos.landmarks?.[0] || null;
   for (const k of Object.values(kadet)) {
     const p = nivelet?.[k.i];
-    k.nakyy = !!p && (p.visibility ?? 1) > SAATO.nakyvyysRaja;
+    k.nakyy = nakyvissa(p);
     if (!k.nakyy) { k.fx.nollaa(); k.fy.nollaa(); k.jalki.length = 0; k.nopeus = 0; continue; }
-    const x = k.fx.suodata(p.x, t), y = k.fy.suodata(p.y, t);
+    // Terä on kämmenen kohdalla: ranteesta kyynärvarren suuntaan (ranne on kämmentä jäljessä)
+    let rx = p.x, ry = p.y;
+    const e = nivelet[k.kyynar];
+    if (nakyvissa(e)) { rx += (p.x - e.x) * SAATO.kadenJatke; ry += (p.y - e.y) * SAATO.kadenJatke; }
+    const x = k.fx.suodata(rx, t), y = k.fy.suodata(ry, t);
     k.jalki.push({ x, y, t });
+    k.uusi = true;
     while (k.jalki.length && t - k.jalki[0].t > SAATO.jalkiMs) k.jalki.shift();
     // Nopeus yksikössä "kuvan korkeuksia sekunnissa" (ei riipu näytön koosta)
     const vanha = k.jalki.find((q) => t - q.t <= SAATO.nopeusIkkunaMs);
@@ -163,13 +218,16 @@ function kasitteleTulos(tulos, t) {
       k.nopeus = Math.hypot((x - vanha.x) * kuvasuhde, y - vanha.y) / dt;
     } else k.nopeus = 0;
   }
+  const l = leikkaava();
+  huiput.push({ t, v: l.nopeus });
+  while (huiput.length && t - huiput[0].t > 2000) huiput.shift();
 }
 
 function kehoOhje() {
   if (!nivelet) return "Astu kameran eteen";
   const nakyy = (i) => {
     const p = nivelet[i];
-    return (p.visibility ?? 1) > SAATO.nakyvyysRaja && p.x > 0.01 && p.x < 0.99 && p.y > 0.01 && p.y < 0.99;
+    return nakyvissa(p) && p.x > 0.01 && p.x < 0.99 && p.y > 0.01 && p.y < 0.99;
   };
   if (!nakyy(0)) return "Pää ei näy – peruuta tai laske kameraa";
   if (!nakyy(27) || !nakyy(28)) return "Jalat eivät näy – peruuta taaksepäin";
@@ -177,10 +235,7 @@ function kehoOhje() {
   return "";
 }
 
-// ---------- Piirtäminen ----------
-const YHTEYDET = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
-const VARI_LEIKKAA = "#3fd0ff", VARI_POMPPU = "#f58220";
-
+// ---------- Koordinaatit ----------
 function koko() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   const w = Math.round(innerWidth * dpr), h = Math.round(innerHeight * dpr);
@@ -197,6 +252,131 @@ function ruudulle(p, f) {
   const x = asetukset.peili ? 1 - p.x : p.x;
   return { x: f.ox + x * f.vw * f.s, y: f.oy + p.y * f.vh * f.s };
 }
+const lyhyt = () => Math.min(canvas.width, canvas.height); // koot suhteessa ruudun lyhyempään sivuun
+
+// ---------- Hedelmät ----------
+const hedelmat = [], puolikkaat = [], roiskeet = [], viillot = [];
+const laskuri = { osumat: 0, ohi: 0 };
+let seuraavaHedelma = 0, edellinenT = 0;
+const satunnainen = (a, b) => a + Math.random() * (b - a);
+
+// Hedelmät lentävät alhaalta lakipisteeseen, joka on matalalla käden ulottuvilla
+// leikkaavan käden puolella (Ball AI -oppi: pelaaja pysyy pomputusasennossa)
+function lakipiste(f) {
+  const w = canvas.width, h = canvas.height, r = SAATO.hedelmaSade * lyhyt();
+  let x = satunnainen(0.25, 0.75) * w, y = satunnainen(0.35, 0.6) * h;
+  const n = nivelet;
+  const nayt = n && [11, 12, 23, 24].every((i) => nakyvissa(n[i]));
+  if (nayt) {
+    // Leikkaavan puolen olkapää (11 = vasen, 12 = oikea)
+    const oma = asetukset.leikkaavaKasi === "oikea" ? 12 : 11, toinen = oma === 12 ? 11 : 12;
+    const A = ruudulle(n[oma], f), B = ruudulle(n[toinen], f);
+    const L = ruudulle(n[23], f), R = ruudulle(n[24], f);
+    const leveys = Math.max(Math.abs(A.x - B.x), r * 2);
+    const suunta = Math.sign(A.x - B.x) || 1;
+    const olkaY = (A.y + B.y) / 2, lantioY = (L.y + R.y) / 2;
+    x = A.x + suunta * satunnainen(-0.3, 1.3) * leveys;
+    y = satunnainen(olkaY - (lantioY - olkaY) * 0.15, lantioY);
+  }
+  return { x: Math.min(Math.max(x, r * 1.5), w - r * 1.5), y: Math.min(Math.max(y, r * 2), h * 0.85) };
+}
+
+function luoHedelma(f) {
+  const h = canvas.height, r = SAATO.hedelmaSade * lyhyt();
+  const laki = lakipiste(f), T = SAATO.lakeenAikaS;
+  const y0 = h + r, g = (2 * (y0 - laki.y)) / (T * T); // painovoima niin, että lakipiste saavutetaan ajassa T
+  const vx = satunnainen(-0.25, 0.25) * h / T;
+  const tyyppi = HEDELMAT[Math.floor(Math.random() * HEDELMAT.length)];
+  hedelmat.push({ x: laki.x - vx * T, y: y0, vx, vy: -g * T, g, r, kulma: 0,
+    kierto: satunnainen(-3, 3), tyyppi });
+}
+
+function paivitaFysiikka(dt, f) {
+  const h = canvas.height, nyt = performance.now();
+  if (!tauko && nyt >= seuraavaHedelma && hedelmat.length < SAATO.hedelmiaEnintaan) {
+    luoHedelma(f);
+    seuraavaHedelma = nyt + SAATO.hedelmaValiMs * satunnainen(0.7, 1.3);
+  }
+  for (let i = hedelmat.length - 1; i >= 0; i--) {
+    const o = hedelmat[i];
+    if (!tauko) { o.vy += o.g * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.kulma += o.kierto * dt; }
+    if (o.vy > 0 && o.y > h + o.r * 2) { hedelmat.splice(i, 1); laskuri.ohi++; }
+  }
+  for (let i = puolikkaat.length - 1; i >= 0; i--) {
+    const p = puolikkaat[i];
+    p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.kulma += p.kierto * dt;
+    if (p.y > h + p.r * 3) puolikkaat.splice(i, 1);
+  }
+  for (let i = roiskeet.length - 1; i >= 0; i--) {
+    const p = roiskeet[i];
+    p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.ika += dt;
+    if (p.ika > 0.6) roiskeet.splice(i, 1);
+  }
+  for (let i = viillot.length - 1; i >= 0; i--) if (nyt - viillot[i].t > 180) viillot.splice(i, 1);
+}
+
+// Etäisyys pisteestä janaan
+function janaEtaisyys(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+  const u = l2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l2)) : 0;
+  return Math.hypot(px - (ax + u * dx), py - (ay + u * dy));
+}
+
+// Viilto janalla a→b: halkaisee kaikki hedelmät, joihin jana osuu
+function viilla(a, b) {
+  const kulma = Math.atan2(b.y - a.y, b.x - a.x);
+  viillot.push({ a, b, t: performance.now() });
+  for (let i = hedelmat.length - 1; i >= 0; i--) {
+    const o = hedelmat[i];
+    if (janaEtaisyys(o.x, o.y, a.x, a.y, b.x, b.y) > o.r * (1 + SAATO.osumaMarginaali)) continue;
+    hedelmat.splice(i, 1);
+    laskuri.osumat++;
+    halkaise(o, kulma);
+  }
+}
+
+function halkaise(o, kulma) {
+  // Puolikkaat lentävät erilleen kohtisuoraan viiltoon nähden
+  const nx = -Math.sin(kulma), ny = Math.cos(kulma), ero = canvas.height * 0.35;
+  for (const puoli of [1, -1]) {
+    puolikkaat.push({ x: o.x, y: o.y, vx: o.vx * 0.6 + nx * ero * puoli, vy: Math.min(o.vy, 0) * 0.4 + ny * ero * puoli,
+      g: o.g, r: o.r, kulma: 0, kierto: puoli * satunnainen(2, 5), viilto: kulma, alkuKulma: o.kulma,
+      puoli, tyyppi: o.tyyppi });
+  }
+  for (let n = 0; n < 14; n++) {
+    const a = Math.random() * Math.PI * 2, v = canvas.height * satunnainen(0.2, 0.7);
+    roiskeet.push({ x: o.x, y: o.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - canvas.height * 0.2,
+      g: o.g, r: o.r * satunnainen(0.08, 0.18), ika: 0, vari: o.tyyppi.v });
+  }
+}
+
+// Leikkaavan käden uudet jaksot tarkistetaan; vain tarpeeksi nopea liike leikkaa
+function tarkistaKasi(f) {
+  const k = leikkaava();
+  if (!k.uusi) return;
+  k.uusi = false;
+  const n = k.jalki.length;
+  if (n < 2 || k.nopeus < asetukset.nopeusRaja) return;
+  viilla(ruudulle(k.jalki[n - 2], f), ruudulle(k.jalki[n - 1], f));
+}
+
+// Sormi tai hiiri leikkaa myös (testaukseen ilman kameran eteen menoa); ei nopeusrajaa
+let osoitin = null;
+const osoitinJalki = [];
+function osoitinPiste(e) { const d = canvas.width / innerWidth; return { x: e.clientX * d, y: e.clientY * d, t: performance.now() }; }
+canvas.addEventListener("pointerdown", (e) => { osoitin = osoitinPiste(e); osoitinJalki.length = 0; osoitinJalki.push(osoitin); });
+canvas.addEventListener("pointermove", (e) => {
+  if (!osoitin) return;
+  const p = osoitinPiste(e);
+  if (Math.hypot(p.x - osoitin.x, p.y - osoitin.y) < 2) return;
+  viilla(osoitin, p);
+  osoitin = p; osoitinJalki.push(p);
+});
+for (const tapahtuma of ["pointerup", "pointercancel", "pointerleave"]) canvas.addEventListener(tapahtuma, () => { osoitin = null; });
+
+// ---------- Piirtäminen ----------
+const YHTEYDET = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
+const VARI_LEIKKAA = "#3fd0ff", VARI_POMPPU = "#f58220";
 
 function piirraJalki(k, f, vari, leveys) {
   if (k.jalki.length < 2) return;
@@ -210,18 +390,71 @@ function piirraJalki(k, f, vari, leveys) {
   ctx.globalAlpha = 1;
 }
 
-function piirraRanne(k, f, vari, teksti, h) {
+function piirraRanne(k, f, vari, teksti, S) {
   const p = k.jalki[k.jalki.length - 1];
   if (!k.nakyy || !p) return;
-  const q = ruudulle(p, f), r = h * 0.025;
+  const q = ruudulle(p, f), r = S * 0.025;
   ctx.fillStyle = vari; ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, Math.PI * 2); ctx.fill();
-  ctx.font = `700 ${Math.round(h * 0.022)}px system-ui, sans-serif`;
+  ctx.font = `700 ${Math.round(S * 0.026)}px system-ui, sans-serif`;
   ctx.textAlign = "center"; ctx.fillStyle = "#fff";
   ctx.fillText(teksti, q.x, q.y - r * 1.6);
 }
 
+function piirraEmoji(e, r) {
+  ctx.font = `${Math.round(r * 2)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText(e, 0, r * 0.08);
+  ctx.textBaseline = "alphabetic";
+}
+
+function piirraHedelmat() {
+  for (const o of hedelmat) {
+    ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.kulma); piirraEmoji(o.tyyppi.e, o.r); ctx.restore();
+  }
+  for (const p of puolikkaat) {
+    // Puolikas = hedelmä leikattuna viiltosuoran toiselta puolelta
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.kulma);
+    ctx.rotate(p.viilto);
+    ctx.beginPath(); ctx.rect(-p.r * 2, p.puoli > 0 ? 0 : -p.r * 2, p.r * 4, p.r * 2); ctx.clip();
+    ctx.rotate(-p.viilto + p.alkuKulma);
+    piirraEmoji(p.tyyppi.e, p.r);
+    ctx.restore();
+  }
+  for (const p of roiskeet) {
+    ctx.globalAlpha = Math.max(0, 1 - p.ika / 0.6); ctx.fillStyle = p.vari;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function piirraViillot(S) {
+  const nyt = performance.now();
+  ctx.lineCap = "round"; ctx.strokeStyle = "#fff";
+  for (const v of viillot) {
+    ctx.globalAlpha = 1 - (nyt - v.t) / 180; ctx.lineWidth = S * 0.012;
+    ctx.beginPath(); ctx.moveTo(v.a.x, v.a.y); ctx.lineTo(v.b.x, v.b.y); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  // Sormen/hiiren jälki
+  while (osoitinJalki.length && nyt - osoitinJalki[0].t > 200) osoitinJalki.shift();
+  if (osoitinJalki.length > 1) {
+    ctx.strokeStyle = "rgba(255,255,255,0.8)"; ctx.lineWidth = S * 0.01;
+    ctx.beginPath(); ctx.moveTo(osoitinJalki[0].x, osoitinJalki[0].y);
+    for (const p of osoitinJalki) ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+  }
+}
+
+function tekstiLaatikko(teksti, x, y, fs, vari) {
+  ctx.font = `700 ${fs}px system-ui, sans-serif`; ctx.textAlign = "center";
+  const tw = ctx.measureText(teksti).width;
+  ctx.fillStyle = "rgba(0,0,0,0.6)";
+  ctx.fillRect(x - tw / 2 - fs * 0.6, y - fs * 1.1, tw + fs * 1.2, fs * 1.6);
+  ctx.fillStyle = vari; ctx.fillText(teksti, x, y);
+}
+
 function piirra() {
-  const w = canvas.width, h = canvas.height, f = sovitus();
+  const w = canvas.width, h = canvas.height, f = sovitus(), S = lyhyt(), pysty = h > w;
 
   // 1. Kamerakuva taustana (Ball AI -oppi), hieman tummennettuna
   ctx.save();
@@ -232,53 +465,59 @@ function piirra() {
 
   // 2. Luuranko
   if (nivelet) {
-    ctx.strokeStyle = "rgba(255,255,255,0.75)"; ctx.lineWidth = Math.max(2, h * 0.004);
+    ctx.strokeStyle = "rgba(255,255,255,0.6)"; ctx.lineWidth = Math.max(2, S * 0.004);
     for (const [a, b] of YHTEYDET) {
-      const pa = nivelet[a], pb = nivelet[b];
-      if ((pa.visibility ?? 1) < SAATO.nakyvyysRaja || (pb.visibility ?? 1) < SAATO.nakyvyysRaja) continue;
-      const A = ruudulle(pa, f), B = ruudulle(pb, f);
+      if (!nakyvissa(nivelet[a]) || !nakyvissa(nivelet[b])) continue;
+      const A = ruudulle(nivelet[a], f), B = ruudulle(nivelet[b], f);
       ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke();
     }
     ctx.fillStyle = "#fff";
     for (const i of [0, 11, 12, 13, 14, 23, 24, 25, 26, 27, 28]) {
-      const p = nivelet[i];
-      if ((p.visibility ?? 1) < SAATO.nakyvyysRaja) continue;
-      const q = ruudulle(p, f);
-      ctx.beginPath(); ctx.arc(q.x, q.y, h * 0.007, 0, Math.PI * 2); ctx.fill();
+      if (!nakyvissa(nivelet[i])) continue;
+      const q = ruudulle(nivelet[i], f);
+      ctx.beginPath(); ctx.arc(q.x, q.y, S * 0.007, 0, Math.PI * 2); ctx.fill();
     }
   }
 
-  // 3. Ranteiden jäljet: jälki näyttää viiveen silmällä – heiluta kättä ja katso, kuinka paljon jälki laahaa
-  piirraJalki(pomputtava(), f, VARI_POMPPU, h * 0.012);
-  piirraJalki(leikkaava(), f, VARI_LEIKKAA, h * 0.02);
-  piirraRanne(pomputtava(), f, VARI_POMPPU, "POMPUTUS", h);
-  piirraRanne(leikkaava(), f, VARI_LEIKKAA, "LEIKKAUS", h);
+  // 3. Hedelmät, puolikkaat ja roiskeet
+  piirraHedelmat();
 
-  // 4. Ohje pelaajalle (iso, luettava telkkarista)
+  // 4. Käsien jäljet. Leikkaava jälki on kirkas, kun käsi on yli nopeusrajan (leikkaa), muuten himmeä.
+  const l = leikkaava(), leikkaa = l.nopeus >= asetukset.nopeusRaja;
+  piirraJalki(pomputtava(), f, VARI_POMPPU, S * 0.012);
+  piirraJalki(l, f, leikkaa ? "#ffffff" : "rgba(63,208,255,0.55)", S * (leikkaa ? 0.03 : 0.018));
+  piirraRanne(pomputtava(), f, VARI_POMPPU, "POMPUTUS", S);
+  piirraRanne(l, f, VARI_LEIKKAA, "LEIKKAUS", S);
+  piirraViillot(S);
+
+  // 5. Laskurit (isot, luettavissa telkkarista)
+  const fsL = Math.round(S * 0.06);
+  tekstiLaatikko(`✂ ${laskuri.osumat}   ohi ${laskuri.ohi}`, w / 2, pysty ? h * 0.12 : fsL * 1.5, fsL, "#fff");
+  if (tauko) tekstiLaatikko("TAUKO", w / 2, h * 0.45, Math.round(S * 0.09), "#ffd34d");
+
+  // 6. Ohje pelaajalle
   const ohje = kehoOhje();
-  if (ohje) {
-    const fs = Math.round(h * 0.05);
-    ctx.font = `700 ${fs}px system-ui, sans-serif`; ctx.textAlign = "center";
-    const tw = ctx.measureText(ohje).width;
-    ctx.fillStyle = "rgba(0,0,0,0.6)";
-    ctx.fillRect(w / 2 - tw / 2 - fs * 0.6, h * 0.82 - fs * 1.1, tw + fs * 1.2, fs * 1.6);
-    ctx.fillStyle = "#ffd34d"; ctx.fillText(ohje, w / 2, h * 0.82);
-  }
+  if (ohje) tekstiLaatikko(ohje, w / 2, h * (pysty ? 0.74 : 0.84), Math.round(S * 0.045), "#ffd34d");
 
-  // 5. Mittarit (D)
+  // 7. Mittarit (D)
   if (asetukset.mittarit) {
-    const fs = Math.round(h * 0.024), rivit = [
+    const huippu = huiput.reduce((m, q) => Math.max(m, q.v), 0);
+    const fs = Math.round(S * (pysty ? 0.03 : 0.024)), rivit = [
       `Kamera ${video.videoWidth}×${video.videoHeight} · ${delegaatti}`,
-      `Piirto ${piirrot.length} FPS · tunnistus ${tunnistukset.length} FPS`,
+      `Piirto ${piirrot.length} FPS · tunn. ${tunnistukset.length} FPS`,
       `Malli ${tunnistusMs.toFixed(1)} ms / kuva`,
-      `Leikkaava käsi: ${asetukset.leikkaavaKasi} · nopeus ${leikkaava().nopeus.toFixed(2)}`,
+      `Leikkaa: ${asetukset.leikkaavaKasi} käsi · peili ${asetukset.peili ? "päällä" : "pois"}`,
+      `Nopeus ${l.nopeus.toFixed(2)} · huippu 2 s ${huippu.toFixed(2)}`,
+      `Leikkausraja ${asetukset.nopeusRaja.toFixed(1)} (− / +)`,
       `Pomputtava käsi: nopeus ${pomputtava().nopeus.toFixed(2)}`,
-      `Peilikuva: ${asetukset.peili ? "päällä" : "pois"}`,
     ];
+    ctx.font = `${fs}px ui-monospace, Menlo, Consolas, monospace`; ctx.textAlign = "left";
+    const lev = Math.max(...rivit.map((r) => ctx.measureText(r).width));
+    const y0 = pysty ? h * 0.17 : fs * 0.5;
     ctx.fillStyle = "rgba(0,0,0,0.55)";
-    ctx.fillRect(fs * 0.5, fs * 0.5, fs * 18, fs * (rivit.length * 1.35 + 0.6));
-    ctx.font = `${fs}px ui-monospace, Consolas, monospace`; ctx.textAlign = "left"; ctx.fillStyle = "#fff";
-    rivit.forEach((r, n) => ctx.fillText(r, fs, fs * (1.6 + n * 1.35)));
+    ctx.fillRect(fs * 0.5, y0, lev + fs, fs * (rivit.length * 1.35 + 0.6));
+    ctx.fillStyle = "#fff";
+    rivit.forEach((r, n) => ctx.fillText(r, fs, y0 + fs * (1.1 + n * 1.35)));
   }
 }
 
@@ -286,21 +525,25 @@ function piirra() {
 function silmukka(t) {
   requestAnimationFrame(silmukka);
   koko();
+  const f = sovitus();
   // Tunnistetaan vain, kun kamerasta on tullut uusi kuva
   if (video.readyState >= 2 && video.currentTime !== viimeVideoAika) {
     viimeVideoAika = video.currentTime;
     const alku = performance.now();
     const tulos = pose.detectForVideo(video, alku);
     tunnistusMs = tunnistusMs * 0.9 + (performance.now() - alku) * 0.1;
-    viimeTunnistus = alku;
     merkitse(tunnistukset, alku);
     kasitteleTulos(tulos, alku);
   }
+  const dt = Math.min((t - (edellinenT || t)) / 1000, 0.05);
+  edellinenT = t;
+  paivitaFysiikka(dt, f);
+  if (!tauko) tarkistaKasi(f);
   merkitse(piirrot, t);
   piirra();
 }
 
-// ---------- Käynnistys ja näppäimet ----------
+// ---------- Käynnistys, näppäimet ja kosketusnapit ----------
 startNappi.addEventListener("click", async () => {
   startNappi.disabled = true;
   try {
@@ -309,6 +552,8 @@ startNappi.addEventListener("click", async () => {
     viesti.textContent = "Ladataan liikkeentunnistus… (ensimmäisellä kerralla hetki)";
     await lataaMalli();
     aloitus.style.display = "none";
+    $("napit").style.display = "flex";
+    seuraavaHedelma = performance.now() + 1500;
     requestAnimationFrame(silmukka);
   } catch (e) {
     viesti.textContent = "Virhe: " + (e.message || e) + " – katso JATKO-OHJE.md, kohta Pelin testaus.";
@@ -316,9 +561,11 @@ startNappi.addEventListener("click", async () => {
   }
 });
 
-addEventListener("keydown", (e) => {
-  const k = e.key.toLowerCase();
-  if (k === "f") {
+const voiKokoNaytto = !!document.documentElement.requestFullscreen;
+if (!voiKokoNaytto) $("fsNappi").style.display = "none"; // iPhonen Safari: lisää sivu kotivalikkoon
+
+function toiminto(k) {
+  if (k === "f" && voiKokoNaytto) {
     if (document.fullscreenElement) document.exitFullscreen();
     else document.documentElement.requestFullscreen().catch(() => {});
   } else if (k === "h") {
@@ -327,8 +574,23 @@ addEventListener("keydown", (e) => {
     asetukset.peili = !asetukset.peili; tallenna();
   } else if (k === "d") {
     asetukset.mittarit = !asetukset.mittarit; tallenna();
+  } else if (k === "p") {
+    tauko = !tauko;
+    $("taukoNappi").textContent = tauko ? "▶ Jatka" : "⏸ Tauko";
+  } else if (k === "+" || k === "-") {
+    const muutos = k === "+" ? SAATO.nopeusRajaAskel : -SAATO.nopeusRajaAskel;
+    asetukset.nopeusRaja = Math.round(Math.min(5, Math.max(0.1, asetukset.nopeusRaja + muutos)) * 10) / 10;
+    tallenna();
   }
+}
+
+addEventListener("keydown", (e) => {
+  let k = e.key.toLowerCase();
+  if (k === "=" ) k = "+";
+  toiminto(k);
 });
+document.querySelectorAll("#napit button").forEach((b) =>
+  b.addEventListener("click", (e) => { e.preventDefault(); toiminto(b.dataset.k); }));
 
 listaaKamerat();
 </script>

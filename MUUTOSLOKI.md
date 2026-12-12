@@ -4,3 +4,4 @@
 - v2 – 12.12.2026 – OSAAMINEN.md lisätty. TP0: index.html (kamera, MediaPipe Pose, luuranko, ranteiden jäljet ja nopeus, mittarit).
 - v3 – 12.12.2026 – peli.html nimetty index.html:ksi (GitHub Pages). Puhelintestauksen ohje lisätty JATKO-OHJE.md:hen.
 - v4 – 12.12.2026 – Projekti viety GitHubiin: JPE-FIN-84/Ninjapallo.
+- v5 – 12.12.2026 – TP1: hedelmät, viiltojen tunnistus nopeusrajalla, osumat ja halkeaminen. Kosketusnapit, pystyruudun asettelu ja sormella leikkaus.
