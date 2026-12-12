@@ -5,3 +5,4 @@
 - v3 – 12.12.2026 – peli.html nimetty index.html:ksi (GitHub Pages). Puhelintestauksen ohje lisätty JATKO-OHJE.md:hen.
 - v4 – 12.12.2026 – Projekti viety GitHubiin: JPE-FIN-84/Ninjapallo.
 - v5 – 12.12.2026 – TP1: hedelmät, viiltojen tunnistus nopeusrajalla, osumat ja halkeaminen. Kosketusnapit, pystyruudun asettelu ja sormella leikkaus.
+- v6 – 12.12.2026 – Erä: aika käynnistyy ensimmäisestä osumasta, ja erän pituus on säädettävissä. Käsihaasteet ("leikkaa vasemmalla/oikealla kädellä seuraavat 3") ja reunahedelmät.

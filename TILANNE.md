@@ -1,6 +1,6 @@
 # Tilanne
 
-Versio: v5 (12.12.2026)
+Versio: v6 (12.12.2026)
 
 Testausympäristö: käyttäjä testaa puhelimella (iPhone).
 GitHub-repositorio: JPE-FIN-84/Ninjapallo (julkinen, haara main). Claude vie uudet versiot sinne
@@ -25,6 +25,17 @@ Valmis:
   - Pystyruutu: napit alareunassa, laskurit ja mittarit siirtyvät alemmas, ja tekstien koot lasketaan ruudun lyhyemmästä sivusta.
   - iPhone: video-elementti on DOMissa näkymättömänä (ei display:none) ja oletuksena on etukamera.
   - Testattu Chromessa tekoälymallin korvikkeella: ei virheitä vaaka- eikä pystyruudussa. Oikealla kameralla ei ole testattu.
+- v6 (käyttäjän toive, osa TP2:ta aikaistettu):
+  - Erä: aika käynnistyy ensimmäisestä leikatusta hedelmästä. Erän pituus on säädettävissä Aika − / + -napeilla
+    tai näppäimillä 1 / 2 (15–300 s, askel 15 s, oletus 60 s), ja se tallentuu selaimeen.
+    Viimeiset 10 s näkyvät punaisella. Lopuksi näkyvät tulokset (osumat, ohi ja käsihaasteet).
+    Uuden erän voi aloittaa leikkaamalla hedelmän 3 s:n kuluttua, tai napilla Uusi erä / näppäimellä R.
+  - Käsihaaste: erän aikana 12–20 s välein ilmoitus "LEIKKAA VASEMMALLA/OIKEALLA KÄDELLÄ – seuraavat 3" (nuoli puolelle).
+    Käsi arvotaan. Haastehedelmät (keltainen rengas, V/O) lentävät ruudun reunalla sen käden puolella,
+    vuorotellen ylhäällä ja alhaalla, jotta pelaaja joutuu liikkumaan. Ne leikkautuvat vain oikealla kädellä
+    (ja sormella testatessa). Haasteen ajan LEIKKAUS- ja POMPUTUS-merkinnät vaihtavat kättä.
+    Lopuksi näkyy "Käsihaaste 2/3".
+  - Pitkät tekstit pienenevät automaattisesti, jotta ne eivät mene nappien päälle.
 
 Seuraavaksi:
 1. Käyttäjä testaa v5:n (puhelin tai kannettava) ja kertoo numeroituna:
@@ -33,8 +44,9 @@ Seuraavaksi:
    - leikkaako liian helposti tai liian vaikeasti, ja jääkö terä jälkeen kädestä
    - ovatko hedelmät sopivalla korkeudella ja oikealla puolella pomputusasennossa
    - osuvatko LEIKKAUS ja POMPUTUS oikeisiin käsiin
-2. TP1:n korjaukset palautteen perusteella.
-3. TP2: 60 s kierros, pisteet, combo, pommit, tasot.
+   - käsihaasteet: onko tahti sopiva, ovatko reunahedelmät liian kaukana, huomaako ilmoituksen
+2. TP1:n ja v6:n korjaukset palautteen perusteella.
+3. TP2 (loput): pisteet, combo, pommit, tasot; käsihaasteesta lisäpisteet.
 
 Avoimet kysymykset:
 - Kumpi käsi leikkaa? Oletus on oikea, ja sen voi vaihtaa H:lla tai Kädet-napilla.
