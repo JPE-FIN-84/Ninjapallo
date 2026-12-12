@@ -1,6 +1,6 @@
 # Tilanne
 
-Versio: v9 (12.12.2026)
+Versio: v10 (12.12.2026)
 
 Testausympäristö: käyttäjä testaa puhelimella (iPhone).
 GitHub-repositorio: JPE-FIN-84/Ninjapallo (julkinen, haara main). Claude vie uudet versiot sinne
@@ -71,6 +71,18 @@ Valmis:
     Napautus opettaa edelleen yhden sävyn.
   - Testattu tehdyllä videolla (kaksivärinen pallo, varjostus, kädet sivuilla, punainen paita taustalla):
     opittiin sininen ja keltainen (ei ihoa eikä punaista), ja pallo löytyi pomputuksessa 98 %:ssa kuvista.
+- v10: Käyttäjän testissä väri ja muoto eivät toimineet riittävän hyvin. Käyttäjän linjaus: muodon tunnistus
+  (pallon muoto osuu käteen ja siitä toiseen) on saatava toimimaan.
+  - Tunnistus "Malli" on nyt nimeltään "Muoto", ja se on oletus (vanhat asetukset siirretään kerran, asetukset.versio = 10).
+  - Rajaus: mallille annetaan vain neliö pelaajan ympäriltä (olkapäistä lattiaan, leveys ranteiden ja olkapäiden
+    mukaan + 1,2 olkaleveyttä) skaalattuna 320 × 320:een. Pallo on mallille noin 2 kertaa isompi kuin koko
+    kuvasta. Rajaus leikataan kuvan sisään (Safari).
+  - Malli palauttaa enintään 3 havaintoa, varmuusraja on 0,15, ja edellisen pallon lähellä oleva havainto saa etusijan.
+  - Mallin tila ja latausvirhe näkyvät aina ruudulla. Mittareissa näkyvät rajaus katkoviivana, mallin näkymä
+    (mitä malli "näkee"), varmuus, löytyy-% ja ms.
+  - Testattu korvikemallilla, joka etsii sinisen ympyrän rajauskuvasta: rajaus ja koordinaattimuunnos oikein,
+    2,0 vaihtoa/s, sininen suorakulmio jäi rajauksen ulkopuolelle. Oikeaa EfficientDet-mallia ei ole voitu ajaa
+    Clauden ympäristössä (storage.googleapis.com estetty).
 
 Seuraavaksi:
 1. Käyttäjä testaa v5:n (puhelin tai kannettava) ja kertoo numeroituna:
@@ -83,7 +95,8 @@ Seuraavaksi:
    - Opeta pallo: tuliko "Pallo opittu ✓" ja montako väriä, löytyykö pallo sen jälkeen paremmin kuin napautuksella
    - Pomputus (Väri): löytyykö pallo napautuksen jälkeen (prosentti mittareista ja maski), tarttuuko seuranta
      samanvärisiin vaatteisiin tai taustaan, toimiiko hämärässä
-   - Pomputus (Malli): mikä virhe mittareissa näkyy, jos malli ei toimi; löytyykö pallo (prosentti mittareista), laskeeko vaihdot oikein, kuinka paljon puhelin hidastuu
+   - Pomputus (Muoto): tuleeko ruudulle "Pallomalli ei latautunut" (mikä teksti), "löytyy"-%, varmuus ja ms
+     mittareista, ja näkyykö pallo mittarien alla olevassa mallin näkymässä, laskeeko vaihdot oikein, kuinka paljon puhelin hidastuu
      (tunnistus-FPS) kahdella mallilla, ja toimiiko Kädet-tunnistus paremmin vai huonommin
 2. TP1:n, v6:n ja v7:n korjaukset palautteen perusteella.
 3. TP2 (loput): pisteet, combo, pommit, tasot; käsihaasteesta lisäpisteet.
@@ -92,7 +105,11 @@ Avoimet kysymykset:
 - Kumpi käsi leikkaa? Oletus on oikea, ja sen voi vaihtaa H:lla tai Kädet-napilla.
 - Kannettavan oma kamera vai USB-webkamera?
 - Riittääkö puhelimen tunnistus-FPS nopeisiin viiltoihin? Jos ei, osumia voi ennustaa käden nopeudesta.
-- Miksi Malli ei toiminut iPhonessa (lataus vai tunnistus)? Värillinen pallo voi olla COCO-mallille vieras.
+- Miksi Malli ei toiminut iPhonessa (lataus vai tunnistus)? v10 näyttää sen ruudulla ja mittareissa.
+  Jos malli latautuu mutta löytää pallon huonosti, seuraavat vaihtoehdot ovat:
+  1) EfficientDet-Lite2 (448 px, tarkempi mutta hitaampi), 2) ennustus (pallon rata) aukkojen täyttöön,
+  3) muodon ja käsien yhdistäminen: pallo + ranne samaan aikaan alhaalla = pomppu.
+  Liike-epäterävyys on todennäköisesti suurin ongelma: hyvä valo ja 60 fps auttavat.
 - Toimiiko opetus oikealla kameralla ja valaistuksella? Jos pallo jää liian pieneksi, ympyrää (SAATO.opetusSade)
   voi pienentää tai opetusaikaa pidentää.
 

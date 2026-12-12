@@ -44,7 +44,7 @@
 <body>
 <div id="aloitus">
   <h1>🏀 Koripallo-Ninja</h1>
-  <div id="viesti">v9 – Ninja-peli ja Pomputus-peli (opeta pallo)</div>
+  <div id="viesti">v10 – Ninja-peli ja Pomputus-peli (pallon muoto)</div>
   <select id="kamera"><option value="">Oletuskamera</option></select>
   <button id="start">Käynnistä kamera</button>
   <div class="ohje">
@@ -54,7 +54,7 @@
     Kun ruudulla lukee "Leikkaa vasemmalla/oikealla kädellä", keltaisella renkaalla merkityt hedelmät leikataan sillä kädellä.<br>
     Testaa leikkausta myös sormella tai hiirellä vetämällä ruudun yli.<br>
     <b>Pomputus-peli</b> (nappi Peli): pomputa palloa kädeltä toiselle. Jokainen kättä vaihtava pomppu = 1 piste.<br>
-    Tunnistus: Väri seuraa pallon väriä (paina Opeta pallo ja pyöritä palloa ympyrässä, tai napauta palloa), Malli etsii palloa tekoälyllä
+    Tunnistus: Muoto tunnistaa pallon tekoälyllä sen muodosta (oletus), Väri seuraa pallon väriä (paina Opeta pallo ja pyöritä palloa ympyrässä, tai napauta palloa)
     ja Kädet päättelee pompun ranteiden liikkeestä.<br>
     Näppäimet: G pelimuoto · T tunnistus · O opeta pallo · F koko näyttö · H vaihda kädet · M peilikuva · D mittarit · P tauko ·
     − / + nopeusraja · 1 / 2 erän pituus · R uusi erä
@@ -62,7 +62,7 @@
 </div>
 <div id="napit">
   <button data-k="g" id="muotoNappi">🎮 Peli: Ninja</button>
-  <button data-k="t" id="tunnistusNappi">Tunnistus: Väri</button>
+  <button data-k="t" id="tunnistusNappi">Tunnistus: Muoto</button>
   <button data-k="o" id="opetaNappi">🎓 Opeta pallo</button>
   <button data-k="h" id="kadetNappi">⇄ Kädet</button>
   <button data-k="m">Peili</button>
@@ -78,7 +78,7 @@
 
 <script type="module">
 // ---------------------------------------------------------------
-// Koripallo-Ninja – v9: Ninja-peli (hedelmät, erä, käsihaasteet) ja Pomputus-peli (pallon tunnistus)
+// Koripallo-Ninja – v10: Ninja-peli (hedelmät, erä, käsihaasteet) ja Pomputus-peli (pallon tunnistus)
 // (TP0: kamera, MediaPipe Pose, luuranko, mittarit)
 // ---------------------------------------------------------------
 
@@ -119,7 +119,9 @@ const SAATO = {
   haasteReuna: 0.22,      // haastehedelmät lentävät ruudun reunalla: enintään tämä osuus leveydestä reunasta
   // Pomputus-peli: pisteen saa jokaisesta pompusta, jossa pallo vaihtaa kättä
   pomputusAikaOletus: 30, // sekuntia; säädetään Aika − / + -napeilla
-  palloKynnys: 0.25,      // esineentunnistimen varmuus, jonka ylittävä "sports ball" hyväksytään (matala = anteeksiantava)
+  palloKynnys: 0.15,      // esineentunnistimen varmuus, jonka ylittävä "sports ball" hyväksytään (matala = anteeksiantava)
+  roiKoko: 320,           // mallin syötekuvan koko (EfficientDet-Lite0 = 320 × 320)
+  roiMin: 0.3,            // rajauksen vähimmäiskoko (kuvan lyhyemmän sivun osuutena)
   palloKadonnutMs: 1000,  // jos palloa ei näy näin pitkään, pompun seuranta aloitetaan alusta
   palloAmp: 0.05,         // pallon pystyliikkeen vähimmäismatka (kuvan korkeuksina), jotta suunnanvaihto lasketaan pompuksi
   palloKasiEtaisyys: 0.3, // pallon yläkohdassa lähin ranne tätä lähempänä = pallo on siinä kädessä, muuten käytetään keskilinjaa
@@ -149,13 +151,14 @@ const HEDELMAT = [
 // muoto: "ninja" (hedelmät) tai "pomputus" (pomputuksia kädeltä toiselle aikaa vastaan)
 // tunnistus (pomputus-pelissä): "vari" (pallon väri), "malli" (esineentunnistin) tai "kadet" (ranteiden rytmi)
 const asetukset = { leikkaavaKasi: "oikea", peili: true, mittarit: true, nopeusRaja: SAATO.nopeusRajaOletus,
-  eraAika: SAATO.eraAikaOletus, muoto: "ninja", pomputusAika: SAATO.pomputusAikaOletus, tunnistus: "vari",
+  eraAika: SAATO.eraAikaOletus, muoto: "ninja", pomputusAika: SAATO.pomputusAikaOletus, tunnistus: "malli",
   // Pallon väri: 1–2 sävyaluetta (keskikohta h ja puolileveys w asteina) ja värikylläisyyden ja kirkkauden alarajat.
   // Oletus: sininen pallo. Väri opitaan Opeta pallo -napilla tai napauttamalla palloa.
   palloVari: { alueet: [{ h: 215, w: 18 }], sMin: 0.33, vMin: 0.22 },
   ennatykset: {} };
 try { Object.assign(asetukset, JSON.parse(localStorage.getItem("kn-asetukset") || "{}")); } catch {}
 if (asetukset.tunnistus === "pallo") asetukset.tunnistus = "vari"; // v7:n asetus → v8
+if ((asetukset.versio || 0) < 10) { asetukset.versio = 10; asetukset.tunnistus = "malli"; } // v10: muoto (malli) oletukseksi
 if (asetukset.palloVari && !asetukset.palloVari.alueet) { // v8:n asetus {h, s, v} → v9
   const c = asetukset.palloVari;
   asetukset.palloVari = { alueet: [{ h: c.h, w: SAATO.variSavy }], sMin: Math.max(0.2, c.s * SAATO.variKyll),
@@ -282,7 +285,7 @@ async function lataaPallo() {
       try {
         palloTunnistin = await ObjectDetector.createFromOptions(fileset, {
           baseOptions: { modelAssetPath: osoite, delegate: d },
-          runningMode: "VIDEO", maxResults: 1, scoreThreshold: SAATO.palloKynnys,
+          runningMode: "VIDEO", maxResults: 3, scoreThreshold: SAATO.palloKynnys,
           categoryAllowlist: ["sports ball"],
         });
         palloTila = "valmis";
@@ -304,11 +307,49 @@ let palloMs = 0;
 const pomppu = { edKasi: null, edT: 0 }; // Kädet-tunnistuksen tila
 
 // Esineentunnistimen tulos → havainto {x, y, koko} (normalisoidut kuvakoordinaatit)
+// Malli saa vain rajauksen pelaajan ympäriltä (vyötäröltä lattiaan). Koko kuvasta pienennettynä 320 × 320:een
+// pallo olisi vain noin 10 pikseliä; rajattuna se on noin kaksi kertaa isompi, ja malli löytää sen paremmin.
+const ROI = { canvas: document.createElement("canvas"), sx: 0, sy: 0, sw: 1, sh: 1, k: 1, paras: 0 };
+function laskeRoi() {
+  const vw = video.videoWidth, vh = video.videoHeight, n = nivelet;
+  let x0 = 0, y0 = 0, x1 = vw, y1 = vh;
+  if (n && nakyvissa(n[11]) && nakyvissa(n[12])) {
+    const olkaL = Math.abs(n[11].x - n[12].x) * vw;
+    const xs = [11, 12, 15, 16, 23, 24].filter((i) => nakyvissa(n[i])).map((i) => n[i].x * vw);
+    const olkaY = (n[11].y + n[12].y) / 2 * vh;
+    const jalat = [27, 28].filter((i) => nakyvissa(n[i])).map((i) => n[i].y * vh);
+    x0 = Math.min(...xs) - olkaL * 1.2; x1 = Math.max(...xs) + olkaL * 1.2;
+    y0 = olkaY - olkaL * 0.3; y1 = jalat.length ? Math.max(...jalat) + olkaL * 0.6 : vh;
+  }
+  // Neliöksi (malli venyttäisi muuten pallon soikeaksi) ja kuvan sisään
+  let sivu = Math.max(x1 - x0, y1 - y0, Math.min(vw, vh) * SAATO.roiMin);
+  sivu = Math.min(sivu, Math.max(vw, vh));
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  let sx = cx - sivu / 2, sy = cy - sivu / 2, sw = sivu, sh = sivu;
+  // Safari ei piirrä, jos lähdealue menee kuvan yli: leikataan kuvan sisään (mittakaava säilyy samana)
+  if (sx < 0) { sw += sx; sx = 0; } if (sy < 0) { sh += sy; sy = 0; }
+  sw = Math.min(sw, vw - sx); sh = Math.min(sh, vh - sy);
+  const K = SAATO.roiKoko, k = K / sivu; // k = mallin pikseliä per kameran pikseli
+  Object.assign(ROI, { sx, sy, sw, sh, k });
+  if (ROI.canvas.width !== K) { ROI.canvas.width = ROI.canvas.height = K; ROI.ctx = ROI.canvas.getContext("2d"); }
+  ROI.ctx.fillStyle = "#000"; ROI.ctx.fillRect(0, 0, K, K);
+  ROI.ctx.drawImage(video, sx, sy, sw, sh, 0, 0, sw * k, sh * k);
+  return ROI.canvas;
+}
 function malliHavainto(tulos) {
-  const d = tulos.detections?.[0];
-  if (!d) return null;
-  const b = d.boundingBox, vw = video.videoWidth, vh = video.videoHeight;
-  return { x: (b.originX + b.width / 2) / vw, y: (b.originY + b.height / 2) / vh, koko: Math.max(b.width, b.height) / vh };
+  const vw = video.videoWidth, vh = video.videoHeight;
+  let paras = null, parasPisteet = 0;
+  for (const d of tulos.detections || []) {
+    const b = d.boundingBox, pisteet0 = d.categories?.[0]?.score ?? 0.5;
+    const h = { x: (ROI.sx + (b.originX + b.width / 2) / ROI.k) / vw, y: (ROI.sy + (b.originY + b.height / 2) / ROI.k) / vh,
+      koko: Math.max(b.width, b.height) / ROI.k / vh, varmuus: pisteet0 };
+    // Edellisen pallon lähellä oleva havainto saa etusijan
+    let pisteet = pisteet0;
+    if (pallo.nakyy) pisteet *= 1 + 2 * Math.exp(-Math.hypot(h.x - pallo.x, h.y - pallo.y) / 0.15);
+    if (pisteet > parasPisteet) { parasPisteet = pisteet; paras = h; }
+  }
+  ROI.paras = paras ? paras.varmuus : 0;
+  return paras;
 }
 
 function kasittelePallo(d, t) {
@@ -1058,7 +1099,7 @@ function piirra() {
         asetukset.tunnistus === "vari"
           ? `Väri: ${asetukset.palloVari.alueet.map((a) => `${a.h}°±${a.w}`).join(", ")} · löytyy ${loytyi} % · ${palloMs.toFixed(1)} ms`
           : asetukset.tunnistus === "malli"
-          ? `Malli: ${palloTila} · löytyy ${loytyi} % · ${palloMs.toFixed(1)} ms`
+          ? `Muoto: ${palloTila} · löytyy ${loytyi} % · varmuus ${ROI.paras.toFixed(2)} · ${palloMs.toFixed(1)} ms`
           : `Ranteiden pompputunnistus`,
         ...(asetukset.tunnistus === "malli" && palloVirhe ? [`Virhe: ${palloVirhe}`] : []),
         `Pompuja ${laskuri.pomput} · vaihtoja ${laskuri.vaihdot}`,
@@ -1072,6 +1113,18 @@ function piirra() {
     ctx.fillRect(fs * 0.5, y0, lev + fs, fs * (rivit.length * 1.35 + 0.6));
     ctx.fillStyle = "#fff";
     rivit.forEach((r, n) => ctx.fillText(r, fs, y0 + fs * (1.1 + n * 1.35)));
+    // Malli-tunnistuksessa mallille annettu rajaus näkyy katkoviivana ja mallin näkymä mittarien alla
+    if (!ninja && asetukset.tunnistus === "malli" && palloTunnistin) {
+      const vw = f.vw, a = ruudulle({ x: ROI.sx / vw, y: ROI.sy / f.vh }, f), b = ruudulle({ x: (ROI.sx + ROI.sw) / vw, y: (ROI.sy + ROI.sh) / f.vh }, f);
+      ctx.setLineDash([S * 0.015, S * 0.01]); ctx.strokeStyle = "rgba(255,255,255,0.6)"; ctx.lineWidth = 2;
+      ctx.strokeRect(Math.min(a.x, b.x), a.y, Math.abs(b.x - a.x), b.y - a.y); ctx.setLineDash([]);
+      const kl = Math.min(lev + fs, w * 0.3), ky = y0 + fs * (rivit.length * 1.35 + 1.1);
+      ctx.save();
+      if (asetukset.peili) { ctx.translate(fs * 0.5 + kl, ky); ctx.scale(-1, 1); ctx.drawImage(ROI.canvas, 0, 0, kl, kl); }
+      else ctx.drawImage(ROI.canvas, fs * 0.5, ky, kl, kl);
+      ctx.restore();
+      ctx.strokeStyle = "#fff"; ctx.strokeRect(fs * 0.5, ky, kl, kl);
+    }
     // Väri-tunnistuksessa maski näkyy mittarien alla: valkoinen = pallon väriseksi tulkittu
     if (!ninja && asetukset.tunnistus === "vari")
       piirraMaski(fs * 0.5, y0 + fs * (rivit.length * 1.35 + 1.1), Math.min(lev + fs, w * 0.35));
@@ -1088,12 +1141,14 @@ function piirra() {
     tekstiLaatikko(ninja ? "Leikkaa hedelmä – aika käynnistyy" : "Pomputa kädeltä toiselle – aika käynnistyy",
       w / 2, yL + fsL * 1.6, Math.round(S * 0.04), "#ffd34d");
     if (!ninja && ennatys) tekstiLaatikko(`Ennätys ${asetukset.pomputusAika} s: ${ennatys}`, w / 2, yL + fsL * 2.8, Math.round(S * 0.035), "#fff");
-    if (!ninja && asetukset.tunnistus === "malli" && palloTila !== "valmis")
-      tekstiLaatikko(palloTila === "virhe" ? "Pallomalli ei latautunut – vaihda Tunnistus: Väri"
-        : "Ladataan pallomallia…", w / 2, h * 0.5, Math.round(S * 0.04), "#ff6b5a");
     if (!ninja && asetukset.tunnistus === "vari")
       tekstiLaatikko("Opeta pallo napista, tai napauta palloa ruudulla", w / 2, h * 0.5, Math.round(S * 0.035), "#fff");
   }
+
+  // Mallin tila näkyy aina, jos malli ei ole valmis (iPhonessa virhe ei muuten näkyisi)
+  if (!ninja && asetukset.tunnistus === "malli" && palloTila !== "valmis")
+    tekstiLaatikko(palloTila === "virhe" ? `Pallomalli ei latautunut: ${palloVirhe}`
+      : "Ladataan pallomallia…", w / 2, h * 0.5, Math.round(S * 0.035), "#ff6b5a");
 
   // 6. Käsihaaste
   if (haaste && era.tila === "kaynnissa") {
@@ -1159,7 +1214,7 @@ function silmukka(t) {
     const tapa = asetukset.tunnistus;
     if (asetukset.muoto === "pomputus" && (tapa === "vari" || (tapa === "malli" && palloTunnistin))) {
       const a2 = performance.now();
-      const havainto = tapa === "vari" ? variHavainto() : malliHavainto(palloTunnistin.detectForVideo(video, a2));
+      const havainto = tapa === "vari" ? variHavainto() : malliHavainto(palloTunnistin.detectForVideo(laskeRoi(), a2));
       palloMs = palloMs * 0.9 + (performance.now() - a2) * 0.1;
       if (!tauko && !opetus) kasittelePallo(havainto, a2);
     }
@@ -1192,7 +1247,7 @@ startNappi.addEventListener("click", async () => {
   }
 });
 
-const TUNNISTUS_NIMI = { vari: "Väri", malli: "Malli", kadet: "Kädet" };
+const TUNNISTUS_NIMI = { vari: "Väri", malli: "Muoto", kadet: "Kädet" };
 // Pelimuodon vaihto: tyhjennetään ruutu ja aloitetaan odottavasta erästä
 function vaihdaMuoto() {
   hedelmat.length = puolikkaat.length = roiskeet.length = 0;
