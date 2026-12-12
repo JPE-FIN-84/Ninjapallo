@@ -1,6 +1,6 @@
 # Tilanne
 
-Versio: v7 (12.12.2026)
+Versio: v8 (12.12.2026)
 
 Testausympäristö: käyttäjä testaa puhelimella (iPhone).
 GitHub-repositorio: JPE-FIN-84/Ninjapallo (julkinen, haara main). Claude vie uudet versiot sinne
@@ -49,6 +49,17 @@ Valmis:
     Tämä on varakeino, jos pallo ei tunnistu (sitä voi huijata ilman palloa).
   - Mittareissa: pallomallin tila, kuinka monessa kuvassa pallo löytyy (%), mallin ms, pompuja ja vaihtoja.
   - Testattu korvikemalleilla (pallo puuttuu 15 %:sta kuvista): 2 vaihtoa/s laskettiin oikein molemmilla tunnistustavoilla.
+- v8: Käyttäjän testissä pallon tunnistus (malli) ei toiminut. Käyttäjän koripallo on sininen, ja palloja on eri värisiä.
+  - Uusi oletus Tunnistus: Väri. Kamerakuva pienennetään 160 px leveäksi, pallon värin (HSV-sävy ±18°) pikselit
+    merkitään ja valitaan suurin pyöreähkö läiskä (täyttö ≥ 35 %, kuvasuhde ≤ 2,5). Lähellä edellistä
+    paikkaa oleva läiskä saa etusijan. Ladattavaa mallia ei tarvita.
+  - Väri opitaan napauttamalla palloa ruudulla (Pomputus-pelissä). Oletusväri on sininen (sävy 215°).
+    Harmaata/valkoista/mustaa palloa ei voi opettaa (värikylläisyys < 0,2).
+  - Mittareissa näkyy maski (valkoinen = pallon väriseksi tulkittu), sävy, löytyy-% ja ms.
+  - Tunnistus-nappi kiertää: Väri → Malli → Kädet. Malli yrittää kolmea latausosoitetta (float16, int8, float32)
+    ja näyttää virheen mittareissa.
+  - Testattu tehdyllä videolla (sininen pallo ja sininen suorakulmio häiriönä): pallo löytyi 100 %:ssa kuvista,
+    2,0 vaihtoa/s, ja värin opettaminen napauttamalla toimi.
 
 Seuraavaksi:
 1. Käyttäjä testaa v5:n (puhelin tai kannettava) ja kertoo numeroituna:
@@ -58,7 +69,9 @@ Seuraavaksi:
    - ovatko hedelmät sopivalla korkeudella ja oikealla puolella pomputusasennossa
    - osuvatko LEIKKAUS ja POMPUTUS oikeisiin käsiin
    - käsihaasteet: onko tahti sopiva, ovatko reunahedelmät liian kaukana, huomaako ilmoituksen
-   - Pomputus: löytyykö pallo (prosentti mittareista), laskeeko vaihdot oikein, kuinka paljon puhelin hidastuu
+   - Pomputus (Väri): löytyykö pallo napautuksen jälkeen (prosentti mittareista ja maski), tarttuuko seuranta
+     samanvärisiin vaatteisiin tai taustaan, toimiiko hämärässä
+   - Pomputus (Malli): mikä virhe mittareissa näkyy, jos malli ei toimi; löytyykö pallo (prosentti mittareista), laskeeko vaihdot oikein, kuinka paljon puhelin hidastuu
      (tunnistus-FPS) kahdella mallilla, ja toimiiko Kädet-tunnistus paremmin vai huonommin
 2. TP1:n, v6:n ja v7:n korjaukset palautteen perusteella.
 3. TP2 (loput): pisteet, combo, pommit, tasot; käsihaasteesta lisäpisteet.
@@ -67,8 +80,9 @@ Avoimet kysymykset:
 - Kumpi käsi leikkaa? Oletus on oikea, ja sen voi vaihtaa H:lla tai Kädet-napilla.
 - Kannettavan oma kamera vai USB-webkamera?
 - Riittääkö puhelimen tunnistus-FPS nopeisiin viiltoihin? Jos ei, osumia voi ennustaa käden nopeudesta.
-- Tunnistaako EfficientDet nopeasti liikkuvan, sumean koripallon? Jos ei: pallomallin ajo joka toiseen kuvaan,
-  oranssin värin seuranta tai pallon ja ranteiden yhdistelmä.
+- Miksi Malli ei toiminut iPhonessa (lataus vai tunnistus)? Värillinen pallo voi olla COCO-mallille vieras.
+- Kaksiväriset pallot: väri opitaan yhdestä kohdasta, joten läiskä on vain osa pallosta. Tarvittaessa
+  voidaan opettaa kaksi väriä.
 
 Tiedostot:
 - JATKO-OHJE.md – miten jatketaan (lue ensin)

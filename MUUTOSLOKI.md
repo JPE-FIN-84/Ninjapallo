@@ -7,3 +7,4 @@
 - v5 – 12.12.2026 – TP1: hedelmät, viiltojen tunnistus nopeusrajalla, osumat ja halkeaminen. Kosketusnapit, pystyruudun asettelu ja sormella leikkaus.
 - v6 – 12.12.2026 – Erä: aika käynnistyy ensimmäisestä osumasta, ja erän pituus on säädettävissä. Käsihaasteet ("leikkaa vasemmalla/oikealla kädellä seuraavat 3") ja reunahedelmät.
 - v7 – 12.12.2026 – Pomputus-peli: pisteitä kättä vaihtavista pompuista aikaa vastaan, säädettävä aika ja ennätykset. Pallon tunnistus (MediaPipe ObjectDetector) ja varalle Kädet-tunnistus.
+- v8 – 12.12.2026 – Pallon tunnistus värin perusteella (oletus sininen, väri opitaan napauttamalla palloa). Mallille varalatausosoitteet ja virheteksti. Maski mittareissa.
